@@ -186,7 +186,8 @@ per trusted issuer.
 
 Unset disables the snapshot rescue path entirely: if the live JWKS fetch fails,
 the broker returns `503 oidc_key_fetch_failed` with no fallback. Set it to enable
-degraded-mode verification during GitHub JWKS outages. See [The broker](../worker.md#surviving-a-jwks-outage) for
+degraded-mode verification during GitHub JWKS outages. See
+[The broker](../worker.md#surviving-a-jwks-outage) for
 how the rescue path works.
 
 ### `SECRET_PATH`
