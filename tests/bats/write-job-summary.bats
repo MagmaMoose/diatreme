@@ -418,3 +418,16 @@ no_line() {
   [ "$status" -eq 0 ]
   has_line '> ❌ **Run did not complete** — the build was uploaded, but processing ended `TIMEOUT`. See the failing step above.'
 }
+
+@test "app-store-upload does not say nothing was uploaded when a re-run fails after the duplicate path" {
+  run env MODE=app-store-upload APP_STORE_OUTCOME=failure APP_STORE_UPLOADED=false \
+    APP_STORE_PROCESSING_STATE=INVALID "${SCRIPT}"
+  [ "$status" -eq 0 ]
+  has_line '> ❌ **Run did not complete** — the build is already in App Store Connect, but processing ended `INVALID`. See the failing step above.'
+}
+
+@test "app-store-upload without a processing state does not claim the build is missing" {
+  run env MODE=app-store-upload APP_STORE_OUTCOME=failure APP_STORE_UPLOADED=false "${SCRIPT}"
+  [ "$status" -eq 0 ]
+  has_line '> ❌ **Run did not complete** — the upload did not finish, or the build was not added to TestFlight. See the failing step above.'
+}

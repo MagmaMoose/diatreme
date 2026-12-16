@@ -293,8 +293,13 @@ status_line() {
         if [ "${APP_STORE_UPLOADED}" = "true" ]; then
           printf '> ❌ **Run did not complete** — the build was uploaded, but %s. See the failing step above.' \
             "$( [ -n "${APP_STORE_PROCESSING_STATE}" ] && printf 'processing ended %s' "$(tick "${APP_STORE_PROCESSING_STATE}")" || printf 'was not added to TestFlight')"
+        elif [ -n "${APP_STORE_PROCESSING_STATE}" ]; then
+          # "uploaded" is false on an idempotent re-run too: the build is
+          # already in App Store Connect and the run failed after that.
+          printf '> ❌ **Run did not complete** — the build is already in App Store Connect, but processing ended %s. See the failing step above.' \
+            "$(tick "${APP_STORE_PROCESSING_STATE}")"
         else
-          printf '> ❌ **Run did not complete** — nothing was uploaded to App Store Connect. See the failing step above.'
+          printf '> ❌ **Run did not complete** — the upload did not finish, or the build was not added to TestFlight. See the failing step above.'
         fi
       elif [ "${APP_STORE_OUTCOME}" = "success" ] && [ -n "${TESTFLIGHT_GROUP}" ]; then
         printf "✅ Uploaded to App Store Connect and added to TestFlight group \`%s\`." "${TESTFLIGHT_GROUP}"

@@ -155,9 +155,12 @@ fi
 #                             GITHUB_RUN_NUMBER): the file is committed back on
 #                             every release, so it always moves past the last
 #                             build, and the run number keeps it moving even if
-#                             a previous commit-back was rejected. A re-run of
-#                             the same release starts from the same file and
-#                             run number, and so writes the same build number.
+#                             a previous commit-back was rejected. A re-run
+#                             after a successful commit-back starts from the
+#                             incremented file and so writes a LATER number;
+#                             it repeats the first run's number only when that
+#                             commit-back was rejected. Do not rely on a re-run
+#                             reproducing a build number.
 # Every other line, comments included, is left exactly as it was; a setting
 # that is missing is appended.
 xcconfig_build_number() {
