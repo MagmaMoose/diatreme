@@ -25,6 +25,7 @@ nav:
       - Promoting a release candidate: how-to/promote-a-release-candidate.md
       - Releasing from release branches: how-to/release-from-release-branches.md
       - Publishing a public Helm chart: how-to/publish-a-helm-chart.md
+      - Uploading to App Store Connect and TestFlight: how-to/upload-to-testflight.md
   - Reference:
       - Action: reference/action.md
       - Broker API: reference/broker-api.md

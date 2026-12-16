@@ -205,7 +205,7 @@ resolve_version() {
     steps.each do |s|
       next if allowed.include?(s["name"])
       cond = s["if"].to_s
-      unless cond =~ /inputs\.mode == .(ci|release|enable-auto-merge)./ || cond.include?("steps.projects-move-scope")
+      unless cond =~ /inputs\.mode == .(ci|release|enable-auto-merge|app-store-upload)./ || cond.include?("steps.projects-move-scope")
         puts "ungated: #{s["name"]}"
       end
     end' "${ACTION_YML}"

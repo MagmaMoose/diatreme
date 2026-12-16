@@ -60,8 +60,8 @@ no token to rotate.
 - **Supply chain built in** — scan the assembled image on the PR to gate it, then route
   the *released* image's CycloneDX SBOM to Dependency-Track, with optional findings to
   DefectDojo. One project version per release, not one per pull request.
-- **Publish anywhere** — npm, NuGet, Maven, Gradle, RubyGems, containers, pip and signed
-  Helm charts listed on Artifact Hub, to GitHub Packages or public registries.
+- **Publish anywhere** — npm, NuGet, Maven, Gradle, RubyGems, containers, pip, signed Helm
+  charts and signed iOS/tvOS builds, to GitHub Packages, public registries or TestFlight.
 - **Multi-environment promotion** — dev → staging → prod with promotion PRs, release branches
   cut on demand, a signed-off RC promoted to stable by tag (never rebuilt), GitOps deploy PRs.
 

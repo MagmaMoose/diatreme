@@ -375,3 +375,65 @@ remote_subject() {
   [ "$status" -eq 0 ]
   [ "$(json_version appsettings.json)" = "1.4.0" ]
 }
+
+# ── .xcconfig: MARKETING_VERSION + a monotonic CURRENT_PROJECT_VERSION ───────
+
+write_xcconfig() {
+  mkdir -p "$(dirname "$1")"
+  printf '// Noctyr version\nMARKETING_VERSION = 0.9.0\nCURRENT_PROJECT_VERSION = %s\nPRODUCT_NAME = Noctyr\n' "$2" > "$1"
+}
+
+xc() { sed -nE "s/^$2 = (.*)/\\1/p" "$1"; }
+
+@test "an xcconfig gets MARKETING_VERSION and the next build number, other lines untouched" {
+  write_xcconfig ios/Noctyr/Version.xcconfig 41
+  track
+  run env INPUT_VERSION_FILE="ios/Noctyr/Version.xcconfig" GITHUB_RUN_NUMBER=7 "${SCRIPT}"
+  [ "$status" -eq 0 ]
+  [ "$(xc ios/Noctyr/Version.xcconfig MARKETING_VERSION)" = "1.4.0" ]
+  [ "$(xc ios/Noctyr/Version.xcconfig CURRENT_PROJECT_VERSION)" = "42" ]
+  grep -Fxq "// Noctyr version" ios/Noctyr/Version.xcconfig
+  grep -Fxq "PRODUCT_NAME = Noctyr" ios/Noctyr/Version.xcconfig
+  [ "$(wc -l < ios/Noctyr/Version.xcconfig)" -eq 4 ]
+  [ "$(remote_subject)" = "chore(release): persist version 1.4.0 in Version.xcconfig [skip ci]" ]
+}
+
+@test "an xcconfig build number takes the run number when that is higher" {
+  write_xcconfig Version.xcconfig 3
+  track
+  run env INPUT_VERSION_FILE="Version.xcconfig" GITHUB_RUN_NUMBER=120 "${SCRIPT}"
+  [ "$status" -eq 0 ]
+  [ "$(xc Version.xcconfig CURRENT_PROJECT_VERSION)" = "120" ]
+}
+
+@test "an xcconfig build number rises on every release, whatever the run number" {
+  write_xcconfig Version.xcconfig 5
+  track
+  previous=5
+  for run_number in 9 2 2 10; do
+    run env INPUT_VERSION_FILE="Version.xcconfig" GITHUB_RUN_NUMBER="${run_number}" "${SCRIPT}"
+    [ "$status" -eq 0 ]
+    current=$(xc Version.xcconfig CURRENT_PROJECT_VERSION)
+    [ "${current}" -gt "${previous}" ]
+    previous="${current}"
+  done
+}
+
+@test "a prerelease version drops its suffix in MARKETING_VERSION" {
+  write_xcconfig Version.xcconfig 1
+  track
+  run env -u GITHUB_RUN_NUMBER INPUT_VERSION_FILE="Version.xcconfig" NORMALIZE_VERSION="2.0.0-rc.3" "${SCRIPT}"
+  [ "$status" -eq 0 ]
+  [ "$(xc Version.xcconfig MARKETING_VERSION)" = "2.0.0" ]
+  [ "$(xc Version.xcconfig CURRENT_PROJECT_VERSION)" = "2" ]
+}
+
+@test "an xcconfig without the settings gets them appended" {
+  printf 'PRODUCT_NAME = App\n' > Version.xcconfig
+  track
+  run env -u GITHUB_RUN_NUMBER INPUT_VERSION_FILE="Version.xcconfig" "${SCRIPT}"
+  [ "$status" -eq 0 ]
+  [ "$(sed -n 1p Version.xcconfig)" = "PRODUCT_NAME = App" ]
+  [ "$(xc Version.xcconfig MARKETING_VERSION)" = "1.4.0" ]
+  [ "$(xc Version.xcconfig CURRENT_PROJECT_VERSION)" = "1" ]
+}

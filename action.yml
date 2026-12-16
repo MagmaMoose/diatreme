@@ -19,6 +19,7 @@ inputs:
         release            (default) Run versioning, promote Docker image, and optionally create a promotion PR (when deployment-model is tbd-pr and create-promotion-pr is true).
         cut-release-branch Create `release/X.Y.Z` from the commit the workflow runs on, for the version in `version-override` (run it from workflow_dispatch on the default branch). Refuses a version already released or not above the newest release, unless the workflow runs on a stable tag of that line, which reopens it for a patch. Created with an App token, the new branch starts the release workflow, which cuts its first candidate (see `release-branch-versioning: branch`).
         enable-auto-merge  Enable native GitHub auto-merge on the PR referenced by `pr-number`. Intended for non-promotion (feature) PRs invoked from a separate `pull_request` workflow. The repository must have "Allow auto-merge" enabled and branch protection with at least one required status check on the target branch — both are GitHub prerequisites for auto-merge, not Diatreme ones.
+        app-store-upload   Upload an already-signed .ipa/.pkg (`app-store-archive`) to App Store Connect with an API key, and optionally add the processed build to a TestFlight group. Runs on a macOS runner after the caller's own archive/sign step; it does not version, tag or check out the repository (the workspace, and the archive in it, are left untouched). Pair it with a `release` run whose `version-file` is the app's .xcconfig.
     required: false
     default: 'release'
 
@@ -1341,7 +1342,11 @@ inputs:
       release.
 
       File format is detected from the extension: `.yaml`/`.yml` files are
-      processed with `yq`; all other files are processed with `jq`.
+      processed with `yq`; `.xcconfig` files get `MARKETING_VERSION` (the
+      version without any prerelease suffix) and `CURRENT_PROJECT_VERSION` (a
+      build number: one more than the file's current value, or the workflow
+      run number if that is higher, so it always increases); all other files
+      are processed with `jq`.
 
       The commit uses the resolved release auth token (Diatreme App,
       private app, or `github-token`), so it can bypass branch-protection
@@ -1452,6 +1457,44 @@ inputs:
     required: false
     default: 'squash'
 
+  # ── app-store-upload mode ─────────────────────────────────────────────────
+  # App Store Connect API key auth only. There is deliberately no Apple ID or
+  # password input, and a key value that is not a .p8 private key is refused.
+  app-store-archive:
+    description: 'Path to the signed .ipa (iOS/tvOS) or .pkg (macOS) to upload. Required for `mode: app-store-upload`. Built and signed by an earlier step; Diatreme does not archive or sign.'
+    required: false
+    default: ''
+
+  app-store-platform:
+    description: 'Apple platform of the archive: ios, tvos or macos. Required for `mode: app-store-upload`.'
+    required: false
+    default: ''
+
+  app-store-issuer-id:
+    description: 'App Store Connect API key issuer id (pass a secret). Required for `mode: app-store-upload`.'
+    required: false
+    default: ''
+
+  app-store-key-id:
+    description: 'App Store Connect API key id (pass a secret). Required for `mode: app-store-upload`.'
+    required: false
+    default: ''
+
+  app-store-private-key:
+    description: 'Contents of the App Store Connect API key''s AuthKey_<id>.p8 (pass a secret). Required for `mode: app-store-upload`. Written to a private temporary file only for the upload and always removed.'
+    required: false
+    default: ''
+
+  testflight-group:
+    description: 'TestFlight beta group to add the build to once App Store Connect has processed it (`mode: app-store-upload`). When set, the run waits for processing and fails if the build is rejected or the wait times out. Empty uploads only.'
+    required: false
+    default: ''
+
+  testflight-timeout-minutes:
+    description: 'How long `mode: app-store-upload` waits for processing before giving up on `testflight-group`.'
+    required: false
+    default: '30'
+
 # ─────────────────────────────────────────────────────────────────────────────
 # OUTPUTS
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1514,6 +1557,15 @@ outputs:
   version-files-updated:
     description: 'Number of tracked files the released version was injected into and committed.'
     value: ${{ steps.version-file-inject.outputs.updated_count }}
+  app-store-uploaded:
+    description: '"true" when mode: app-store-upload uploaded the archive, "false" when that build number was already in App Store Connect.'
+    value: ${{ steps.app-store-upload.outputs.uploaded }}
+  app-store-build-id:
+    description: 'App Store Connect build id of the uploaded archive (mode: app-store-upload), once App Store Connect lists it.'
+    value: ${{ steps.app-store-upload.outputs.build_id }}
+  app-store-processing-state:
+    description: 'Processing state of the uploaded build (mode: app-store-upload): PROCESSING, VALID, FAILED, INVALID, PENDING (not listed yet) or TIMEOUT.'
+    value: ${{ steps.app-store-upload.outputs.processing_state }}
   promoted-from:
     description: 'The prerelease tag this run promoted to stable, prefix included (mode: release with promote-from). Empty on every other run.'
     value: ${{ steps.promote-source.outputs.source_tag }}
@@ -1587,7 +1639,10 @@ runs:
       run: "${GITHUB_ACTION_PATH}/scripts/resolve-auth-token.sh"
 
     # ── 2. Checkout ─────────────────────────────────────────────────────────
+    # Not in app-store-upload: checkout cleans the workspace, and the signed
+    # archive the caller just built there is untracked.
     - name: Checkout
+      if: inputs.mode != 'app-store-upload'
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
@@ -4214,6 +4269,28 @@ runs:
       run: "${GITHUB_ACTION_PATH}/scripts/enable-auto-merge.sh"
 
     # ═════════════════════════════════════════════════════════════════════════
+    # APP-STORE-UPLOAD MODE — signed archive → App Store Connect / TestFlight
+    # ═════════════════════════════════════════════════════════════════════════
+    #
+    # Its own mode because the version must be in the app before it is built:
+    # a `release` run writes it into the .xcconfig (version-file), the caller
+    # archives and signs, then this uploads. API-key auth only.
+
+    - name: Upload to App Store Connect
+      id: app-store-upload
+      if: inputs.mode == 'app-store-upload'
+      shell: bash
+      env:
+        ARCHIVE_PATH: ${{ inputs.app-store-archive }}
+        PLATFORM: ${{ inputs.app-store-platform }}
+        ASC_ISSUER_ID: ${{ inputs.app-store-issuer-id }}
+        ASC_KEY_ID: ${{ inputs.app-store-key-id }}
+        ASC_PRIVATE_KEY: ${{ inputs.app-store-private-key }}
+        TESTFLIGHT_GROUP: ${{ inputs.testflight-group }}
+        PROCESSING_TIMEOUT_MINUTES: ${{ inputs.testflight-timeout-minutes }}
+      run: "${GITHUB_ACTION_PATH}/scripts/publish-app-store.sh"
+
+    # ═════════════════════════════════════════════════════════════════════════
     # ALL MODES — report what the run resolved, where a human will see it
     # ═════════════════════════════════════════════════════════════════════════
     #
@@ -4272,4 +4349,10 @@ runs:
         CUT_OUTCOME: ${{ steps.cut-release-branch.outcome }}
         MERGE_BACK_PR: ${{ steps.merge-back.outputs.merge-back-pr }}
         BRANCHES_DELETED: ${{ steps.release-branch-cleanup.outputs.release-branches-deleted }}
+        APP_STORE_OUTCOME: ${{ steps.app-store-upload.outcome }}
+        APP_STORE_UPLOADED: ${{ steps.app-store-upload.outputs.uploaded }}
+        APP_STORE_BUILD_ID: ${{ steps.app-store-upload.outputs.build_id }}
+        APP_STORE_PROCESSING_STATE: ${{ steps.app-store-upload.outputs.processing_state }}
+        APP_STORE_PLATFORM: ${{ inputs.app-store-platform }}
+        TESTFLIGHT_GROUP: ${{ steps.app-store-upload.outputs.testflight_group }}
       run: "${GITHUB_ACTION_PATH}/scripts/write-job-summary.sh"
