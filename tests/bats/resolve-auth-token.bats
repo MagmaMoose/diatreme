@@ -44,3 +44,10 @@ setup() {
   grep -q "token=gh" "${GITHUB_OUTPUT}"
   grep -q "source=github-token" "${GITHUB_OUTPUT}"
 }
+
+@test "public app falls back to workflow token for app-store-upload mode" {
+  run env ACTION_MODE=app-store-upload AUTH_MODE=public-app DEFAULT_GITHUB_TOKEN=gh bash scripts/resolve-auth-token.sh
+
+  [ "$status" -eq 0 ]
+  grep -q "token=gh" "${GITHUB_OUTPUT}"
+}

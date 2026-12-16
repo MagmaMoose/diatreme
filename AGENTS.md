@@ -114,6 +114,11 @@ npm run check   # typecheck + tests + wrangler dry-run
   (`RESUME_AT_HEAD` and the `Promoted-From:` marker in
   `scripts/push-release-tag.sh`).
 - `mode: enable-auto-merge` enables native GitHub auto-merge for a specific PR.
+- `mode: app-store-upload` (`scripts/publish-app-store.sh`) uploads an already-signed
+  .ipa/.pkg to App Store Connect with an API key (never an Apple ID password) and can add
+  the processed build to a TestFlight group. It skips the action's checkout, which would
+  clean the caller's untracked archive. A `release` run's `version-file` writes the version
+  and a rising build number into the app's .xcconfig before the caller builds.
 - The release-branch flow is four opt-in pieces. `mode: cut-release-branch`
   (`scripts/cut-release-branch.sh`) creates `release/X.Y.Z` through the API for
   the version in `version-override`, refusing a released or non-increasing one

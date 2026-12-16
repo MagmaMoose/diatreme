@@ -397,3 +397,24 @@ no_line() {
   has_line '| Merge-back PR | https://github.com/acme/app/pull/77 |'
   has_line '| Release branches deleted | 2 |'
 }
+
+# ── app-store-upload ─────────────────────────────────────────────────────────
+
+@test "app-store-upload reports the upload, build id, processing state and group" {
+  run env MODE=app-store-upload APP_STORE_OUTCOME=success APP_STORE_UPLOADED=true \
+    APP_STORE_BUILD_ID=b-1 APP_STORE_PROCESSING_STATE=VALID APP_STORE_PLATFORM=tvos \
+    TESTFLIGHT_GROUP=Internal "${SCRIPT}"
+  [ "$status" -eq 0 ]
+  has_line '| App Store upload | yes |'
+  has_line '| App Store build id | `b-1` |'
+  has_line '| Processing status | `VALID` |'
+  has_line '| TestFlight group | `Internal` |'
+  has_line '✅ Uploaded to App Store Connect and added to TestFlight group `Internal`.'
+}
+
+@test "app-store-upload never claims success for an upload whose processing failed" {
+  run env MODE=app-store-upload APP_STORE_OUTCOME=failure APP_STORE_UPLOADED=true \
+    APP_STORE_PROCESSING_STATE=TIMEOUT "${SCRIPT}"
+  [ "$status" -eq 0 ]
+  has_line '> ❌ **Run did not complete** — the build was uploaded, but processing ended `TIMEOUT`. See the failing step above.'
+}

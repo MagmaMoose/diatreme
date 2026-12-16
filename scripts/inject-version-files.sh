@@ -33,6 +33,9 @@
 #                        commas. Each entry may be a glob (`*`, `**`).
 #   INPUT_VERSION_FILE_JSON_PATH - jq path assigned in non-YAML files.
 #   INPUT_VERSION_FILE_YAML_PATH - yq path assigned in .yaml/.yml files.
+#                        .xcconfig files take no path: MARKETING_VERSION and
+#                        CURRENT_PROJECT_VERSION are written (see below).
+#   GITHUB_RUN_NUMBER  - floor for an .xcconfig build number.
 #   INPUT_GITVERSION_APPSETTINGS_FILE         - deprecated alias for
 #   INPUT_GITVERSION_APPSETTINGS_VERSION_PATH   the two above; consulted only
 #                        when INPUT_VERSION_FILE is empty.
@@ -141,14 +144,70 @@ if [ -z "${VERSION}" ]; then
   exit 0
 fi
 
-# Detect file format by extension: .yaml/.yml → yq; anything else → jq.
+# An Xcode build-settings file carries two numbers, and App Store Connect holds
+# each to a different rule:
+#   MARKETING_VERSION       - the released version as Apple accepts it: up to
+#                             three dot-separated integers, so a prerelease or
+#                             build suffix (1.2.3-rc.1, 1.2.3+meta) is dropped.
+#   CURRENT_PROJECT_VERSION - the build number, which must rise with every
+#                             upload or the upload is rejected as a duplicate.
+#                             It is max(value already in the file + 1,
+#                             GITHUB_RUN_NUMBER): the file is committed back on
+#                             every release, so it always moves past the last
+#                             build, and the run number keeps it moving even if
+#                             a previous commit-back was rejected. A re-run of
+#                             the same release starts from the same file and
+#                             run number, and so writes the same build number.
+# Every other line, comments included, is left exactly as it was; a setting
+# that is missing is appended.
+xcconfig_build_number() {
+  local file="$1" current run="${GITHUB_RUN_NUMBER:-0}" next
+  current=$(sed -nE 's/^[[:space:]]*CURRENT_PROJECT_VERSION[[:space:]]*=[[:space:]]*([^[:space:]/;]*).*/\1/p' "${file}" | tail -1)
+  [[ "${run}" =~ ^[0-9]+$ ]] || run=0
+  if [[ "${current}" =~ ^[0-9]+$ ]]; then
+    next=$((10#${current} + 1))
+  else
+    [ -z "${current}" ] || echo "::warning::${file}: CURRENT_PROJECT_VERSION '${current}' is not a whole number; restarting from the run number." >&2
+    next=1
+  fi
+  [ "${run}" -le "${next}" ] || next="${run}"
+  printf '%s' "${next}"
+}
+
+inject_xcconfig() {
+  local file="$1" tmp="$2" marketing build
+  marketing="${VERSION%%[-+]*}"
+  if ! [[ "${marketing}" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
+    echo "::warning::Version '${VERSION}' has no X.Y.Z form App Store Connect accepts as MARKETING_VERSION — skipping ${file}."
+    return 1
+  fi
+  build=$(xcconfig_build_number "${file}")
+  awk -v mv="${marketing}" -v bn="${build}" '
+    /^[[:space:]]*MARKETING_VERSION[[:space:]]*=/       { print "MARKETING_VERSION = " mv; m = 1; next }
+    /^[[:space:]]*CURRENT_PROJECT_VERSION[[:space:]]*=/ { print "CURRENT_PROJECT_VERSION = " bn; b = 1; next }
+    { print }
+    END {
+      if (!m) print "MARKETING_VERSION = " mv
+      if (!b) print "CURRENT_PROJECT_VERSION = " bn
+    }' "${file}" > "${tmp}" || return 1
+  XCCONFIG_DESC="MARKETING_VERSION ${marketing}, CURRENT_PROJECT_VERSION ${build}"
+}
+
+# Detect file format by extension: .xcconfig → the two Xcode settings;
+# .yaml/.yml → yq; anything else → jq.
 # Tolerate a bad path expression or unexpected content rather than
 # failing the release — version-file is opt-in plumbing and
 # mis-configuring it should warn, not block the publish.
 inject_version() {
   local file="$1" used_path tmp
   tmp=$(mktemp)
-  if [[ "${file}" =~ \.(yaml|yml)$ ]]; then
+  if [[ "${file}" =~ \.xcconfig$ ]]; then
+    if ! inject_xcconfig "${file}" "${tmp}"; then
+      rm -f "${tmp}"
+      return 1
+    fi
+    used_path="${XCCONFIG_DESC}"
+  elif [[ "${file}" =~ \.(yaml|yml)$ ]]; then
     # Pass VERSION via env so it isn't interpolated into the expression.
     if ! _INJECT_VERSION="${VERSION}" yq "${YAML_PATH} = strenv(_INJECT_VERSION)" "${file}" > "${tmp}" 2>/tmp/yq.err; then
       echo "::warning::Failed to inject version into ${file} at path '${YAML_PATH}': $(cat /tmp/yq.err 2>/dev/null | head -1). Skipping."

@@ -29,7 +29,8 @@
 # as one report rather than three dialects.
 #
 # Env — all optional; an absent value drops its row:
-#   MODE                    ci | release | cut-release-branch | enable-auto-merge.
+#   MODE                    ci | release | cut-release-branch | enable-auto-merge
+#                           | app-store-upload.
 #   VERSION, TAG            released version and its git tag.
 #   ENVIRONMENT             resolved target environment.
 #   IS_PRERELEASE           "true"/"false".
@@ -57,6 +58,12 @@
 #   IMAGE_SCAN_SEVERITY     the band it was counted at.
 #   IMAGES_SIGNED           number of released images cosign-signed.
 #   AUTO_MERGE_METHOD       merge method enabled (enable-auto-merge).
+#   APP_STORE_OUTCOME,      app-store-upload: the upload step's outcome, whether
+#   APP_STORE_UPLOADED,     it uploaded ("false": the build number was already
+#   APP_STORE_BUILD_ID,     there), the App Store Connect build id, its
+#   APP_STORE_PROCESSING_STATE, processing state, the platform, and the
+#   APP_STORE_PLATFORM,     TestFlight group the build was added to.
+#   TESTFLIGHT_GROUP
 #   PROMOTE_OUTCOME         the `steps.<id>.outcome` of the image promote.
 #                           RELEASED is settled when the tag is cut, which is
 #                           BEFORE the image is promoted, so on its own it
@@ -124,6 +131,12 @@ RELEASE_BRANCH_SHA="${RELEASE_BRANCH_SHA:-}"
 CUT_OUTCOME="${CUT_OUTCOME:-}"
 MERGE_BACK_PR="${MERGE_BACK_PR:-}"
 BRANCHES_DELETED="${BRANCHES_DELETED:-}"
+APP_STORE_OUTCOME="${APP_STORE_OUTCOME:-}"
+APP_STORE_UPLOADED="${APP_STORE_UPLOADED:-}"
+APP_STORE_BUILD_ID="${APP_STORE_BUILD_ID:-}"
+APP_STORE_PROCESSING_STATE="${APP_STORE_PROCESSING_STATE:-}"
+APP_STORE_PLATFORM="${APP_STORE_PLATFORM:-}"
+TESTFLIGHT_GROUP="${TESTFLIGHT_GROUP:-}"
 
 LINES=()      # the rendered document, one Markdown line per entry
 ROWS=()       # metric table rows that had a value
@@ -273,6 +286,26 @@ status_line() {
         printf '✅ Auto-merge enabled on %s.' "${target}"
       fi
       ;;
+    app-store-upload)
+      # Upload and processing are separate verdicts: a build can be uploaded
+      # and then rejected, or still processing when the run ends.
+      if [ "${APP_STORE_OUTCOME}" = "failure" ]; then
+        if [ "${APP_STORE_UPLOADED}" = "true" ]; then
+          printf '> ❌ **Run did not complete** — the build was uploaded, but %s. See the failing step above.' \
+            "$( [ -n "${APP_STORE_PROCESSING_STATE}" ] && printf 'processing ended %s' "$(tick "${APP_STORE_PROCESSING_STATE}")" || printf 'was not added to TestFlight')"
+        else
+          printf '> ❌ **Run did not complete** — nothing was uploaded to App Store Connect. See the failing step above.'
+        fi
+      elif [ "${APP_STORE_OUTCOME}" = "success" ] && [ -n "${TESTFLIGHT_GROUP}" ]; then
+        printf "✅ Uploaded to App Store Connect and added to TestFlight group \`%s\`." "${TESTFLIGHT_GROUP}"
+      elif [ "${APP_STORE_OUTCOME}" = "success" ] && [ "${APP_STORE_UPLOADED}" = "true" ]; then
+        printf '✅ Uploaded to App Store Connect.'
+      elif [ "${APP_STORE_OUTCOME}" = "success" ]; then
+        printf '📋 This build number was already in App Store Connect — nothing new uploaded.'
+      else
+        printf '📋 Nothing was uploaded to App Store Connect.'
+      fi
+      ;;
     *)
       # No mode, no verdict to reach. The facts above still stand on their own.
       :
@@ -310,6 +343,9 @@ case "${MODE}" in
     fact "PR" "${PR_NUMBER:+#${PR_NUMBER}}"
     fact "Method" "${AUTO_MERGE_METHOD}"
     ;;
+  app-store-upload)
+    fact "Platform" "${APP_STORE_PLATFORM}"
+    ;;
 esac
 if [ -n "${HEADLINE}" ]; then
   emit "${HEADLINE}"
@@ -339,6 +375,10 @@ row "Release branch" "$(tick "${RELEASE_BRANCH}")"
 row "Cut from" "$(tick "${RELEASE_BRANCH_SHA:0:12}")"
 row "Merge-back PR" "${MERGE_BACK_PR}"
 row "Release branches deleted" "${BRANCHES_DELETED}"
+row "App Store upload" "$(yesno "${APP_STORE_UPLOADED}")"
+row "App Store build id" "$(tick "${APP_STORE_BUILD_ID}")"
+row "Processing status" "$(tick "${APP_STORE_PROCESSING_STATE}")"
+row "TestFlight group" "$(tick "${TESTFLIGHT_GROUP}")"
 
 if [ "${#ROWS[@]}" -gt 0 ]; then
   emit "| Metric | Value |"

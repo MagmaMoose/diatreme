@@ -61,7 +61,9 @@ no token to rotate.
   the *released* image's CycloneDX SBOM to Dependency-Track, with optional findings to
   DefectDojo. One project version per release, not one per pull request.
 - **Publish anywhere** — npm, NuGet, Maven, Gradle, RubyGems, containers, pip and signed
-  Helm charts listed on Artifact Hub, to GitHub Packages or public registries.
+  Helm charts listed on Artifact Hub, to GitHub Packages or public registries — and signed
+  iOS/tvOS/macOS builds to App Store Connect and TestFlight
+  ([how-to](https://docs.magmamoose.com/diatreme/how-to/upload-to-testflight/)).
 - **Multi-environment promotion** — dev → staging → prod with promotion PRs, release branches
   cut on demand, a signed-off RC promoted to stable by tag (never rebuilt), GitOps deploy PRs.
 
