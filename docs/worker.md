@@ -60,8 +60,9 @@ produces more upstream fetches per rotation, not fewer.
 
 **A retrieval fault.** The key endpoint times out, answers non-200, or returns
 something that isn't JSON. Every successful verification writes the key set to
-KV as a last-known-good snapshot, and a retrieval fault falls back to that
-snapshot rather than rejecting genuine tokens. The snapshot only ever supplies
+the snapshot store as a last-known-good snapshot (the DynamoDB table named by
+`JWKS_TABLE_NAME` on Lambda, KV on the Worker), and a retrieval fault falls back
+to that snapshot rather than rejecting genuine tokens. The snapshot only ever supplies
 keys: every other claim check still runs against the real token, and a snapshot
 over 24 hours old is refused rather than trusted.
 

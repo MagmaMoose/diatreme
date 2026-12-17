@@ -95,22 +95,28 @@ Worker read this from `TOKEN_PERMISSIONS`; the Python/Lambda broker reads it fro
 TOKEN_PERMISSIONS_JSON={"contents":"write","pull_requests":"write","packages":"write"}
 ```
 
-Keys must be lowercase with underscores, matching GitHub's App permission names.
-Values must be exactly `read` or `write`. Anything else, including a value of
-`admin` or an empty parse result, makes `/token` return
+On the Cloudflare Worker, keys must be lowercase with underscores, matching
+GitHub's App permission names. Values must be exactly `read` or `write`. Anything
+else, including a value of `admin` or an empty parse result, makes `/token` return
 `400 invalid_token_permissions` for every request. Blank or unset gives you the
 default pair.
 
 `/sign` ignores this and always mints with `contents: write` only.
+
+On the Python/Lambda broker, the value must parse as a JSON object. The broker
+doesn't check key names or values, so a value like `admin` is passed to GitHub
+as is. An unset variable gives you the default pair. An empty value doesn't parse,
+and every `/token` request fails with `500 internal_error`.
 
 !!! warning "You cannot grant what the App doesn't have"
     This narrows or names permissions on the token. It can't exceed what the
     GitHub App itself was granted at install time. Asking for a permission the
     App lacks gets you a token without it, not an error.
 
-### `PROCESS_TRIGGER_SECRET`
+### `PROCESS_TRIGGER_SECRET` (Cloudflare Worker only)
 
-Bearer token gating `POST /sign` and `GET /releases`.
+Bearer token gating `POST /sign` and `GET /releases`. The Python/Lambda broker has
+neither route and doesn't read this variable.
 
 | | |
 | --- | --- |
@@ -119,8 +125,7 @@ Bearer token gating `POST /sign` and `GET /releases`.
 | Secret | yes |
 
 Unset means both routes return `503` (`sign_disabled`, `releases_disabled`) and
-neither can be reached. Compared in constant time. The hosted broker sets it;
-a self-hosted broker that only needs `/token` can leave it out.
+neither can be reached. Compared in constant time.
 
 ### `GITHUB_WEBHOOK_SECRET` (Cloudflare Worker only)
 

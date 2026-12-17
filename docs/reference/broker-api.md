@@ -24,6 +24,10 @@ Every response is JSON. Every failure carries a stable `error` string, and
 `/token` verification failures also carry a coarse `reason`. Neither is
 localised and neither changes shape between versions, so you can match on them.
 
+The Python/Lambda broker serves `POST /token`, `GET /healthz` and `GET /readyz`.
+The routes below that aren't `/token` are the retired Worker's, unless a section
+says otherwise.
+
 ## POST /token
 
 Exchange a GitHub Actions OIDC token for a short-lived GitHub App installation
@@ -41,9 +45,9 @@ There is no API key.
 | `oidcToken` | string | yes | The Actions OIDC JWT, minted for the `oidc-audience` the broker accepts. |
 | `owner` | string | yes | Repository owner. Must match the token's `repository` claim. |
 | `repo` | string | yes | Repository name. Must match the token's `repository` claim. |
-| `ref` | string | no | Recorded for logging only. Never authorises anything. |
-| `runId` | string | no | Recorded for logging only. |
-| `sha` | string | no | Recorded for logging only. |
+| `ref` | string | no | Never authorises anything. The Python/Lambda broker doesn't read it. |
+| `runId` | string | no | The Python/Lambda broker doesn't read it. |
+| `sha` | string | no | The Python/Lambda broker doesn't read it. |
 
 ```bash
 curl -sS -X POST https://api.diatreme.magmamoose.com/token \
@@ -79,13 +83,18 @@ The action masks the token in the run log and writes it to the step outputs
 | 400 | `invalid_json` | Body isn't parseable JSON. |
 | 400 | `invalid_request` | Body parsed but isn't a JSON object. |
 | 400 | `missing_required_fields` | One of `oidcToken`, `owner`, `repo` is absent or empty. |
-| 400 | `invalid_token_permissions` | The deployment's `TOKEN_PERMISSIONS_JSON` is set but parses to nothing usable. A broker misconfiguration, not a caller error. |
+| 400 | `invalid_token_permissions` | Cloudflare Worker only. The deployment's `TOKEN_PERMISSIONS_JSON` is set but parses to nothing usable. A broker misconfiguration, not a caller error. |
 | 401 | `invalid_oidc_token` | The token failed verification. Carries a `reason`. |
 | 403 | `repo_mismatch` | The token's `repository` claim isn't `owner/repo`. |
 | 403 | `repo_not_allowed` | The repository is outside the deployment's `ALLOWED_REPOSITORIES`. |
 | 404 | `app_not_installed` | The Diatreme App isn't installed on that repository. |
 | 405 | `method_not_allowed` | Anything other than POST. |
 | 500 | `github_installation_lookup_failed` | GitHub answered the installation lookup with something unusable. |
+| 500 | `github_app_private_key_invalid` | The broker can't sign an App JWT with the configured private key. |
+| 500 | `github_token_create_failed` | GitHub refused to create the installation token. |
+| 500 | `internal_error` | An unhandled error. The Python/Lambda broker logs it and returns this. An unparseable `TOKEN_PERMISSIONS_JSON` also lands here. |
+| 502 | `github_unreachable` | The broker couldn't reach the GitHub REST API. |
+| 503 | `config_unavailable` | A required setting is missing (`APP_ID` or `PRIVATE_KEY`), or a GHE issuer is set without its App settings. |
 | 503 | `oidc_key_fetch_failed` | The broker couldn't retrieve the issuer's key set. Retryable. Carries `reason: jwks_unavailable`. |
 
 The split between 401 and 503 is deliberate and load-bearing. A 401 means the
@@ -93,6 +102,50 @@ broker reached GitHub's key set and your token failed against it. A 503 means
 the broker never got a verdict. Retrying a 401 will not help. Retrying a 503
 often will. Every `reason` value and its fix is in
 [Errors](errors.md#token-verification-failures).
+
+## GET /healthz
+
+Liveness. Needs no configuration and reads no secret, so it answers even on a
+deployment that isn't set up yet.
+
+**Auth:** none.
+
+`200 OK`
+
+```json
+{
+  "ok": true
+}
+```
+
+| Status | `error` | When |
+| --- | --- | --- |
+| 405 | `method_not_allowed` | Anything other than GET. |
+
+## GET /readyz
+
+Readiness. Loads the configuration, so it returns `503` until the App's secrets
+exist.
+
+**Auth:** none.
+
+`200 OK`
+
+```json
+{
+  "ok": true,
+  "audiences": ["diatreme", "release-runner"],
+  "api": "https://api.github.com"
+}
+```
+
+`audiences` is the accepted `OIDC_AUDIENCE` list. `api` is the GitHub REST base
+the broker mints against.
+
+| Status | `error` | When |
+| --- | --- | --- |
+| 503 | `config_unavailable` | A required setting is missing. The body also carries `ok: false` and a `detail` string. |
+| 405 | `method_not_allowed` | Anything other than GET. |
 
 ## POST /sign
 
