@@ -73,11 +73,12 @@ git update-index --chmod=+x scripts/<new-script>.sh
 **Python broker** (`broker/`):
 
 ```bash
-pip install -r requirements-dev.txt
-pytest tests
+cd broker
+pip install -e ".[dev]"
+pytest
 ```
 
-**TypeScript Worker** (`worker/`) — the rollback target, kept deployable but not serving traffic:
+**TypeScript Worker** (`worker/`): the rollback target, kept deployable but not serving traffic:
 
 ```bash
 npm ci

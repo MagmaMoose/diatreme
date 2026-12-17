@@ -35,7 +35,7 @@ Broker surface:
 - Python broker (`broker/`):
 
   ```bash
-  pip install -r requirements-dev.txt && pytest tests
+  cd broker && pip install -e ".[dev]" && pytest
   ```
 
 - TypeScript Worker rollback target (`cd worker/`):

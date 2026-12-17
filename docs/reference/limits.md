@@ -28,7 +28,7 @@ The key sets used to verify OIDC tokens.
 | Throttle between unmatched-key reloads | 30 seconds |
 | Minimum interval between forced reloads | 5 seconds |
 | Last-known-good snapshot is usable for | 24 hours |
-| Snapshot retention (Cloudflare Worker only) | 30 days |
+| Snapshot retention | 30 days (DynamoDB TTL on Lambda, KV expiry on the Worker) |
 
 A token whose `kid` isn't in the cached set triggers one forced re-fetch, rate
 limited to once every 5 seconds across the whole broker. That's what recovers
@@ -47,7 +47,7 @@ loudly.
 ## Releases aggregate
 
 `GET /releases` walks the App's installations, so it's bounded to stay inside
-the platform's subrequest budget.
+the platform's subrequest budget. This route exists on the Cloudflare Worker only.
 
 | Cap | Value |
 | --- | --- |
@@ -64,8 +64,8 @@ silently shortened. A `cached: true` response can be up to 5 minutes stale.
 | --- | --- |
 | Open pull requests updated per push | 100 |
 
-Only applies when `AUTO_UPDATE_BRANCHES` is enabled, which it isn't on the
-hosted deployment.
+Cloudflare Worker only. Applies when `AUTO_UPDATE_BRANCHES` is enabled, which it
+isn't on the hosted deployment.
 
 ## Logging
 
