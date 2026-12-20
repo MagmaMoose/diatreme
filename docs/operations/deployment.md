@@ -137,14 +137,16 @@ maintainers cannot be reached. Treat both as append-only.
 
 ## Publishing this site
 
-`docs.yml` builds with `mkdocs build --strict` and deploys to Cloudflare Workers
-on every push to `main` touching `docs/**` or `mkdocs.yml`.
+`docs.yml` runs the [Tremvok](../integrations/tremvok.md) docs action
+(`target: cloudflare-docs`). On a pull request that touches `docs/**`, `mkdocs.yml`, `mkdocs.base.yml`,
+`README.md` or `.markdownlint.jsonc` it lints and builds strictly and publishes nothing. On a
+push to `main` it also deploys the site to `docs.magmamoose.com/diatreme/` and publishes the
+search index the docs MCP reads.
 
 Build it locally first:
 
 ```bash
-pip install -r docs/requirements.txt
-mkdocs build --strict
+uvx --with mkdocs-material mkdocs build --strict
 ```
 
 Strict mode fails on broken internal links, which is what the published build

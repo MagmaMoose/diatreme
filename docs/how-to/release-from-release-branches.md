@@ -171,7 +171,7 @@ jobs:
 - **Promoting is a production release**, so by default only repository admins
   may start it. To let named people or teams promote without admin rights, set
   `admin-required-from: ''` and list them in `allowed-release-actors`, which
-  applies to every trigger. See [Who may cut a release](../action.md#who-may-cut-a-release).
+  applies to every trigger. See [Restrict who can release](restrict-who-can-release.md).
 
 ## Hotfixes
 

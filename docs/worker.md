@@ -72,6 +72,26 @@ and your token lost. A 503 says it never reached one. Collapsing the two turned
 an upstream outage into a permanent, unfalsifiable "bad token"
 ([#147](https://github.com/MagmaMoose/diatreme/issues/147)).
 
+## When the broker is down
+
+`auth-mode: public-app` calls the broker for its token. A single hostname losing egress would
+block releases in every repository pinned to every published version, and no change shipped
+later can redirect those pins, so a second hostname travels with the action.
+
+| Input | Default | Behaviour |
+| --- | --- | --- |
+| `token-broker-url` | `https://api.diatreme.magmamoose.com` | Primary. Tried first, always. |
+| `token-broker-fallback-url` | `https://broker-diatreme.magmamoose.com` | Tried only when the primary is unreachable or answers 5xx. Set to an empty string to disable. |
+
+The fallback never fires on a 4xx. A rejected token is an answer, not an outage, and asking a
+second broker the same question would just get the same refusal more slowly. When the fallback
+is used, the run log carries a warning naming the primary's status, and the final error names
+which broker answered.
+
+Most repositories should leave both alone. Override them only if you run your own broker, and
+read [Security](security.md) first: pointing them elsewhere sends your OIDC tokens to that
+server.
+
 ## Development and deployment
 
 Both broker implementations are kept in sync by their test suites:

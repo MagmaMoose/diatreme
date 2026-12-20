@@ -8,7 +8,7 @@
 Everything the broker reads at runtime. You only need this page if you self-host
 a broker or operate the hosted one. Consumers of the action configure nothing
 here: they set action inputs, which are documented in the
-[repository README](https://github.com/MagmaMoose/diatreme#inputs).
+[Action reference](action.md).
 
 All of these are read per request from the runtime environment, so changing one
 takes effect on the next request after a redeploy. None of them are read from a
@@ -113,10 +113,21 @@ and every `/token` request fails with `500 internal_error`.
     GitHub App itself was granted at install time. Asking for a permission the
     App lacks gets you a token without it, not an error.
 
+### `GITHUB_API_URL` (Python/Lambda broker)
+
+The github.com REST base the broker mints installation tokens against. GitHub Enterprise
+tokens use `GHE_API_BASE` instead (see [GitHub Enterprise](#github-enterprise)).
+
+| | |
+| --- | --- |
+| Type | string (URL) |
+| Default | `https://api.github.com` |
+| Secret | no |
+
 ### `PROCESS_TRIGGER_SECRET` (Cloudflare Worker only)
 
-Bearer token gating `POST /sign` and `GET /releases`. The Python/Lambda broker has
-neither route and doesn't read this variable.
+Bearer token gating `POST /sign` and `GET /releases`. The Python/Lambda broker loads it
+into its config but serves neither route, so it has no effect there.
 
 | | |
 | --- | --- |
