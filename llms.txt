@@ -1,33 +1,35 @@
 # Diatreme
 
-> Diatreme is a release/deployment orchestrator: a GitHub Marketplace composite action for semantic-release across TBD and BBD workflows, plus the Cloudflare Worker GitHub App backend that supports it (OIDC token broker + App/bot-attributed commit/tag signer). Install the action with `uses: MagmaMoose/diatreme@v2`.
+> Diatreme is a release orchestrator: a GitHub Marketplace composite action that versions, tags, publishes GitHub Releases, promotes and signs container images, routes image SBOMs and findings, and publishes packages, plus the hosted GitHub App token broker (Python on AWS Lambda) that backs its default auth mode. Install the action with `uses: MagmaMoose/diatreme@v2`.
 
-This repository has two surfaces: the **composite action** (`action.yml` + `scripts/`) published to the GitHub Marketplace, and the **Cloudflare Worker** (`worker/`) deployed to `api.diatreme.magmamoose.com`. They communicate over HTTP and neither imports the other. Most users only need the action.
+This repository has two surfaces: the **composite action** (`action.yml` + `scripts/`) published to the GitHub Marketplace, and the **broker** (`broker/`, Python on AWS Lambda) serving `api.diatreme.magmamoose.com` and the fallback `broker-diatreme.magmamoose.com`. The retired Cloudflare Worker (`worker/`) is kept as a rollback target and serves no hostname. They communicate over HTTP and neither imports the other. Most users only need the action.
 
 ## Documentation
 
-- [README](README.md): Marketplace user guide — quickstart, required permissions, examples, inputs, outputs, and language-package publishing.
-- [Worker reference](worker/README.md): Worker endpoints (`/token` broker, `/sign` signer, `/releases`), configuration, and deploy.
-- [AGENTS.md](AGENTS.md): contributor/agent guide — repository boundary, required files, local validation, editing rules.
-- [Changelog](CHANGELOG.md): notable changes (Keep a Changelog + Semantic Versioning).
+- [Docs site](https://docs.magmamoose.com/diatreme/): landing page, quickstart, guides, and integrations with the other Magma Moose tools.
+- [Action reference](https://docs.magmamoose.com/diatreme/reference/action/): every input and output, generated from `action.yml`.
+- [Integrations](https://docs.magmamoose.com/diatreme/integrations/): how Diatreme works with Tremvok, Caldrith, Chargate, Brimyr, Ponvara, Draventis and Nievah.
+- [capability.json](capability.json): what Diatreme does and where each capability stops, for agents.
+- [README](README.md): Marketplace user guide.
+- [AGENTS.md](AGENTS.md): contributor and agent guide: repository boundary, required files, local validation, editing rules.
+- [Changelog](CHANGELOG.md): notable changes.
 
 ## Action
 
 - Install: `uses: MagmaMoose/diatreme@v2` (floating major tag). The default `auth-mode: public-app` needs `id-token: write` and the hosted [Diatreme GitHub App](https://github.com/apps/diatreme).
-- Modes: `ci` (PR image build, branch-naming gate, optional image scan → CycloneDX SBOM to Dependency-Track + optional findings to DefectDojo), `release` (versioning, GitHub Release, image promotion, promotion PRs, release-branch merge-back and cleanup), `cut-release-branch` (create `release/X.Y.Z` for a chosen version), `enable-auto-merge`.
+- Modes: `ci` (PR image build, branch-naming gate, optional image scan → CycloneDX SBOM to Dependency-Track + optional findings to DefectDojo), `release` (versioning, GitHub Release, image promotion, promotion PRs, release-branch merge-back and cleanup), `cut-release-branch` (create `release/X.Y.Z` for a chosen version), `enable-auto-merge`, `app-store-upload` (upload a signed .ipa/.pkg to App Store Connect and TestFlight).
 - Promotion by tag: `promote-from: v1.5.0-rc.3` (mode `release`) releases that existing prerelease as `v1.5.0`, on the prerelease's commit, by retagging its image. It never rebuilds, and re-running resumes.
 - GitOps deploys: Tremvok's `gitops-pr` opens deploy PRs from the GitHub Release Diatreme publishes. `deploy-paths: '["k8s/overlays/acc", "k8s/overlays/prd"]'` makes `mode: ci` skip the image build for a PR that only moves tags there, and makes `mode: release` refuse a push that only changes them (a merged deploy PR), before anything is tagged.
 - Pull request previews: `image-commit-tag: true` (mode `ci`) also pushes `pr-<N>-<sha7>` of the PR head commit, the tag a Flux Operator `GitHubPullRequest` provider renders as `pr-<< inputs.id >>-<< inputs.sha | trunc 7 >>`. `image-building-label: <label>` keeps that label on the PR until every tag is pushed, for the provider's `spec.skip.labels`.
 - Versioning tools: `auto` (default; detect from repo markers under `working-directory`), `semantic-release-python`, `semantic-release-npm`, `gitversion`, `release-please`.
-- Package publishing: `nuget`, `npm`, `maven`, `gradle`, `rubygems`, `container`, `pip`, `s3` — to GitHub Packages, public registries, or an S3 object store (OIDC-only, version-scoped immutable keys), on github.com and GitHub Enterprise.
+- Package publishing: `nuget`, `npm`, `maven`, `gradle`, `rubygems`, `container`, `helm`, `pip`, `s3`: to GitHub Packages, public registries, or an S3 object store (OIDC-only, version-scoped immutable keys), on github.com and GitHub Enterprise.
 
-## Worker
+## Broker
 
-- Role: the GitHub App backend for release flows — OIDC token broker and App/bot-attributed commit/tag signer. No Copilot/triage/PR-automation features.
-- Source: [worker/src/index.ts](worker/src/index.ts) — `export default { fetch }`.
-- Deploy: [.github/workflows/deploy-worker.yaml](.github/workflows/deploy-worker.yaml) via Cloudflare Wrangler.
-- Hosted broker base URL: `https://api.diatreme.magmamoose.com`.
+- Role: the GitHub App token broker. `POST /token` exchanges a GitHub Actions OIDC token for a short-lived installation token; `GET /healthz` and `GET /readyz` report health.
+- Source: [broker/app/](broker/app/) (production, AWS Lambda). [worker/src/index.ts](worker/src/index.ts) is the retired Cloudflare Worker, which also implemented `/sign`, `/releases` and `/webhook`.
+- Hosted broker base URL: `https://api.diatreme.magmamoose.com`, fallback `https://broker-diatreme.magmamoose.com`.
 
 ## Related
 
-- [MagmaMoose/diatreme-pro](https://github.com/MagmaMoose/diatreme-pro): the private observability dashboard (FastAPI + React/Vite) for this worker.
+- [MagmaMoose/diatreme-pro](https://github.com/MagmaMoose/diatreme-pro): the private observability dashboard (FastAPI + React/Vite) for the broker.

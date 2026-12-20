@@ -6,10 +6,22 @@ Diatreme is two independent surfaces in one repo. They talk over HTTP and share 
 code. The action calls the broker's token endpoint; the broker never calls the
 action.
 
+| Surface | Path | Toolchain | Ships to |
+| --- | --- | --- | --- |
+| Composite action | `action.yml` + `scripts/*.sh` | Bash, `actionlint`, `shellcheck`, `bats` | GitHub Marketplace |
+| Broker (production) | `broker/` | Python, `pytest`, `boto3` | AWS Lambda, eu-west-1 |
+| Broker (rollback target) | `worker/` | TypeScript, `wrangler`, `vitest` | Cloudflare Workers, not serving traffic |
+
+The production broker moved from the Cloudflare Worker to AWS Lambda on 2026-08-20; the
+Worker stays in the repository so the hostnames can be pointed back at it
+([Deployment](operations/deployment.md#rolling-back-to-cloudflare)). The observability
+dashboard for the broker (release and run history) lives in the separate private repository
+`MagmaMoose/diatreme-pro`.
+
 ```mermaid
 flowchart LR
     subgraph runner["GitHub Actions runner"]
-        A["action.yml<br/>mode: ci / release / enable-auto-merge"]
+        A["action.yml<br/>mode: ci / release / cut-release-branch /<br/>enable-auto-merge / app-store-upload"]
         S["scripts/*.sh"]
         A --> S
     end
@@ -27,8 +39,9 @@ X on the release rather than a silent skip.
 
 ## The composite action
 
-`action.yml` is deliberately thin glue (~108 inputs, ~63 steps); the real logic lives
-in `scripts/*.sh`, which are `bats`-tested. Three modes:
+`action.yml` is deliberately thin glue; the real logic lives in `scripts/*.sh`, which are
+`bats`-tested. It has 117 inputs (see the [Action reference](reference/action.md)) and five
+modes:
 
 - **`ci`**: build and push the `pr-<N>` Docker image, optionally enforce branch
   naming, and (optionally) run a Trivy scan whose CycloneDX SBOM is routed to
@@ -44,7 +57,12 @@ in `scripts/*.sh`, which are `bats`-tested. Three modes:
   With `promote-from` it releases a named prerelease as its stable version
   instead: it checks out the prerelease's commit, confirms the source image
   exists before tagging, retags it, and never rebuilds.
+- **`cut-release-branch`**: create `release/X.Y.Z` through the API for the version in
+  `version-override`, refusing a version that's already released or not above the newest
+  release.
 - **`enable-auto-merge`**: enable native GitHub auto-merge for a specific PR.
+- **`app-store-upload`**: upload an already-signed `.ipa` or `.pkg` to App Store Connect with an
+  API key. It skips the action's own checkout, which would clean the caller's untracked archive.
 
 **Versioning backends** are selected by `versioning-tool` (default `auto`, which
 detects from repository markers): `semantic-release-python`, `semantic-release-npm`,

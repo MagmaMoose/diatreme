@@ -192,7 +192,7 @@ the auth token to read Repository: Administration. Two ways to change that:
   without handing them repository admin.
 - `admin-required-from: ''` turns the admin check off.
 
-See [Who may cut a release](../action.md#who-may-cut-a-release).
+See [Restrict who can release](restrict-who-can-release.md).
 
 ## Related
 

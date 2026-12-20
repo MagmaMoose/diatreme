@@ -84,25 +84,23 @@ flowchart LR
 
 | Input | Default | What it does |
 | --- | --- | --- |
-| `mode` | `release` | `ci` builds a PR image · `release` versions and promotes · `cut-release-branch` · `enable-auto-merge`. |
+| `mode` | `release` | `ci` builds a PR image · `release` versions and promotes · `cut-release-branch` · `enable-auto-merge` · `app-store-upload`. |
 | `auth-mode` | `public-app` | Token source. The default uses the hosted App and needs only `id-token: write`. |
 | `versioning-tool` | `auto` | Detected from repo markers; override to pin one. |
-| `environment` | — | The environment this run releases to. |
-| `publish-package` | — | Language package to publish: `npm` · `nuget` · `maven` · `pip` · … |
-| `tag-prefix` | — | Scopes the release when one repo ships several packages. |
-
-All 110 inputs and every output →
-**[Action reference](https://docs.magmamoose.com/diatreme/reference/action/)**
+| `environment` | not set | The environment this run releases to. |
+| `publish-package` | `false` | Publish a package after the release; `package-ecosystem` picks `npm` · `nuget` · `maven` · `pip` · `helm` and more. |
+| `tag-prefix` | `v` | Scopes the release when one repo ships several packages. |
 
 ## Documentation
 
 | | |
 | --- | --- |
-| [Setup](https://docs.magmamoose.com/diatreme/setup/) | Install the App, wire the workflow, develop locally |
+| [Quickstart](https://docs.magmamoose.com/diatreme/getting-started/quickstart/) · [Setup](https://docs.magmamoose.com/diatreme/setup/) | Your first release, the App, permissions and auth modes |
 | [Using the action](https://docs.magmamoose.com/diatreme/action/) · [Versioned suites](https://docs.magmamoose.com/diatreme/how-to/release-a-versioned-suite/) | Modes, Docker builds, image scanning, signing, publishing packages, suite release notes |
 | [Action reference](https://docs.magmamoose.com/diatreme/reference/action/) | Every input and output, generated from `action.yml` |
 | [Architecture](https://docs.magmamoose.com/diatreme/architecture/) · [Broker](https://docs.magmamoose.com/diatreme/worker/) | How it works, and the hosted broker behind it |
 | [Errors](https://docs.magmamoose.com/diatreme/reference/errors/) · [Limits](https://docs.magmamoose.com/diatreme/reference/limits/) | What went wrong, and what it will not do |
+| [Integrations](https://docs.magmamoose.com/diatreme/integrations/) | How Diatreme works with Tremvok, Caldrith, Chargate, Brimyr, Ponvara, Draventis and Nievah |
 
 ## Where it sits
 
@@ -117,4 +115,4 @@ Pin `@v2` for the floating major, or a tag or SHA to freeze.
 ## Security · Contributing · License
 
 [Report a vulnerability](SECURITY.md) · [Contributing](CONTRIBUTING.md) ·
-MIT, see [LICENSE](LICENSE).
+Apache-2.0, see [LICENSE](LICENSE).

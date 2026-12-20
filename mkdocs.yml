@@ -15,23 +15,50 @@ docs_dir: docs
 
 nav:
   - Home: index.md
-  - Setup: setup.md
-  - Using the action: action.md
-  - Architecture: architecture.md
-  - Broker: worker.md
-  - How-to:
-      - Releasing a versioned suite: how-to/release-a-versioned-suite.md
-      - Releasing several packages: how-to/release-several-packages.md
-      - Promoting a release candidate: how-to/promote-a-release-candidate.md
-      - Releasing from release branches: how-to/release-from-release-branches.md
-      - Publishing a public Helm chart: how-to/publish-a-helm-chart.md
-      - Uploading to App Store Connect and TestFlight: how-to/upload-to-testflight.md
+  - Getting started:
+      - Quickstart: getting-started/quickstart.md
+      - Set up permissions and auth: setup.md
+  - Concepts:
+      - How versions and environments are decided: versioning.md
+      - Architecture: architecture.md
+      - The broker: worker.md
+  - Guides:
+      - Using the action: action.md
+      - Build images in CI: how-to/build-images-in-ci.md
+      - Run preview environments: how-to/preview-environments.md
+      - Scan and sign images: how-to/scan-and-sign-images.md
+      - Resume an interrupted promote: how-to/skip-published-images.md
+      - Sync the version into your manifests: how-to/sync-version-files.md
+      - Enforce pull request rules: how-to/enforce-pull-request-rules.md
+      - Restrict who can release: how-to/restrict-who-can-release.md
+      - Release a versioned suite: how-to/release-a-versioned-suite.md
+      - Release several packages: how-to/release-several-packages.md
+      - Promote a release candidate: how-to/promote-a-release-candidate.md
+      - Release from release branches: how-to/release-from-release-branches.md
+      - Publish a public Helm chart: how-to/publish-a-helm-chart.md
+      - Upload to App Store Connect and TestFlight: how-to/upload-to-testflight.md
   - Reference:
       - Action: reference/action.md
+      - "Inputs: mode and authentication": reference/inputs/mode-and-auth.md
+      - "Inputs: versioning and environments": reference/inputs/versioning.md
+      - "Inputs: release branches and promotion": reference/inputs/release-branches.md
+      - "Inputs: container images": reference/inputs/images.md
+      - "Inputs: image scanning and SBOM routing": reference/inputs/scanning.md
+      - "Inputs: package publishing and App Store": reference/inputs/packages.md
+      - "Inputs: pull request rules and release gates": reference/inputs/governance.md
       - Broker API: reference/broker-api.md
       - Broker configuration: reference/configuration.md
       - Errors: reference/errors.md
       - Limits: reference/limits.md
+  - Integrations:
+      - Overview: integrations/index.md
+      - Tremvok: integrations/tremvok.md
+      - Caldrith: integrations/caldrith.md
+      - Chargate: integrations/chargate.md
+      - Brimyr: integrations/brimyr.md
+      - Ponvara: integrations/ponvara.md
+      - Draventis: integrations/draventis.md
+      - Nievah: integrations/nievah.md
   - Operations:
       - Deployment: operations/deployment.md
   - Security: security.md

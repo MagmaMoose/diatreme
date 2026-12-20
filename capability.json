@@ -1,0 +1,366 @@
+{
+  "schema": 1,
+  "repo": "diatreme",
+  "private": false,
+  "file_issues_at": "MagmaMoose/diatreme",
+  "action": {
+    "uses": "MagmaMoose/diatreme@v2.23.0",
+    "kind": "composite-action"
+  },
+  "capabilities": [
+    {
+      "id": "semantic-release-versioning",
+      "summary": "Works out the next semantic version on merge with python-semantic-release, semantic-release, GitVersion or release-please (detected from repository markers), then pushes the tag and publishes the GitHub Release and changelog.",
+      "ecosystems": [
+        "python",
+        "node",
+        "dotnet",
+        "any"
+      ],
+      "inputs": [
+        "mode",
+        "versioning-tool",
+        "working-directory",
+        "environment",
+        "environments",
+        "deployment-model",
+        "branch-map",
+        "prerelease-identifiers",
+        "tag-prefix",
+        "create-release",
+        "changelog",
+        "force-bump",
+        "version-override",
+        "gitversion-config",
+        "release-please-config-file"
+      ],
+      "excludes": [
+        "versioning tools other than python-semantic-release, semantic-release, GitVersion and release-please",
+        "repositories not hosted on GitHub.com or GitHub Enterprise",
+        "several packages in one run: a run releases one tag-prefix, so each package needs its own step",
+        "auto-detection with no release config and no pyproject.toml, setup.py, setup.cfg, package.json, *.csproj or *.sln: set versioning-tool explicitly"
+      ],
+      "doc": "docs/versioning.md"
+    },
+    {
+      "id": "environment-promotion",
+      "summary": "Moves a release through environments in order (dev, staging, prod by default) with prerelease versions per environment, optional promotion pull requests, and GitHub auto-merge on a named pull request.",
+      "inputs": [
+        "deployment-model",
+        "environments",
+        "environment",
+        "branch-map",
+        "prerelease-identifiers",
+        "create-promotion-pr",
+        "promote-branch-prefix",
+        "promote-target-branch",
+        "pr-number",
+        "auto-merge-method"
+      ],
+      "excludes": [
+        "applying the release to an environment: it versions and tags, and deploying is Tremvok's job",
+        "enable-auto-merge needs the repository's 'Allow auto-merge' setting and a required status check on the target branch"
+      ],
+      "doc": "docs/versioning.md"
+    },
+    {
+      "id": "container-image-build-and-promotion",
+      "summary": "Builds the container image on every pull request as pr-<N> (Docker Bake or a Dockerfile) and, on release, retags the merged pull request's image as the release version after checking its provenance labels against the release commit, rebuilding only when they don't match.",
+      "ecosystems": [
+        "container"
+      ],
+      "inputs": [
+        "mode",
+        "image_name",
+        "bake_file",
+        "bake_target",
+        "dockerfile",
+        "detect-image-name",
+        "registry",
+        "registry-username",
+        "registry-password",
+        "platforms",
+        "build-github-token",
+        "image-skip-existing",
+        "image-commit-tag",
+        "image-building-label"
+      ],
+      "excludes": [
+        "building without a docker-bake.hcl, docker-bake.json or Dockerfile: no image is built",
+        "promoting a branch build (<branch>-<sha7>-<time>): only pr-<N> images are promoted, anything else is rebuilt",
+        "multi-arch from a plain Dockerfile unless platforms is set",
+        "deploying the image to a cluster"
+      ],
+      "doc": "docs/how-to/build-images-in-ci.md"
+    },
+    {
+      "id": "container-image-scan-and-sbom",
+      "summary": "Scans the assembled image with Trivy, uploads the released image's CycloneDX SBOM to Dependency-Track and imports its findings into DefectDojo, and can fail a pull request on findings at or above a severity.",
+      "ecosystems": [
+        "container"
+      ],
+      "inputs": [
+        "image-scan",
+        "image-scan-severity",
+        "image-scan-scanners",
+        "image-scan-gate",
+        "image-scan-strict",
+        "dependency-track-url",
+        "dependency-track-api-key",
+        "dependency-track-project-name",
+        "dependency-track-project-version",
+        "dependency-track-project-tags",
+        "dependency-track-auto-create",
+        "defectdojo-url",
+        "defectdojo-api-key",
+        "defectdojo-engagement",
+        "defectdojo-product-name",
+        "defectdojo-product-type",
+        "defectdojo-engagement-name",
+        "defectdojo-close-old"
+      ],
+      "excludes": [
+        "scanning source code or declared source dependencies: that's Chargate",
+        "reporting pull request images to Dependency-Track or DefectDojo: only the released image is reported",
+        "net-new gating against the base image: image-scan-gate is a plain severity threshold, and only in mode: ci",
+        "filing GitHub issues for findings: that's Ponvara",
+        "scanners other than Trivy"
+      ],
+      "doc": "docs/how-to/scan-and-sign-images.md"
+    },
+    {
+      "id": "container-image-signing",
+      "summary": "Signs each released image by digest with cosign in keyless (Sigstore) mode and attaches SLSA build provenance as a GitHub artifact attestation.",
+      "ecosystems": [
+        "container"
+      ],
+      "inputs": [
+        "image-sign"
+      ],
+      "excludes": [
+        "signing with a stored cosign key: keyless only",
+        "signing pull request images: release images only",
+        "jobs without id-token: write, attestations: write and packages: write"
+      ],
+      "doc": "docs/how-to/scan-and-sign-images.md"
+    },
+    {
+      "id": "package-publishing",
+      "summary": "Publishes a language package at the released version to GitHub Packages or a public registry: NuGet, npm, Maven, Gradle, RubyGems, container, Helm (OCI, optionally signed and listed on Artifact Hub), pip (PyPI, with trusted publishing) and S3.",
+      "ecosystems": [
+        "dotnet",
+        "node",
+        "java",
+        "ruby",
+        "python",
+        "helm",
+        "container",
+        "s3"
+      ],
+      "inputs": [
+        "publish-package",
+        "package-ecosystem",
+        "package-path",
+        "package-feed-url",
+        "package-token",
+        "package-username",
+        "package-name",
+        "aws-role-to-assume",
+        "dotnet-version",
+        "python-version",
+        "node-version",
+        "java-version",
+        "java-distribution",
+        "ruby-version",
+        "npm-provenance",
+        "pypi-trusted-publishing",
+        "helm-app-version",
+        "helm-lint",
+        "helm-sign",
+        "artifacthub-repo-file",
+        "artifacthub-api-key-id",
+        "artifacthub-api-key-secret",
+        "artifacthub-org",
+        "artifacthub-repository-name"
+      ],
+      "excludes": [
+        "publishing on a run that released nothing: it runs only when a new version was released",
+        "more than one ecosystem per step",
+        "package-ecosystem: container on a promote-from run, which is refused because it would rebuild"
+      ],
+      "doc": "docs/reference/inputs/packages.md"
+    },
+    {
+      "id": "release-candidate-promotion",
+      "summary": "Releases a named prerelease tag (v1.5.0-rc.3) as its stable version on the prerelease's own commit, retagging its images without rebuilding and resuming safely on re-run.",
+      "inputs": [
+        "promote-from"
+      ],
+      "excludes": [
+        "rebuilding: a missing source image or a failed retag fails the run",
+        "combining with version-override or force-bump",
+        "writing version-file on the promotion"
+      ],
+      "doc": "docs/how-to/promote-a-release-candidate.md"
+    },
+    {
+      "id": "release-branch-flow",
+      "summary": "Cuts release/X.Y.Z branches, versions runs on them from the branch name (rc candidates, then hotfix patches), opens the merge-back pull request after a stable release, and deletes older fully merged release branches.",
+      "inputs": [
+        "mode",
+        "version-override",
+        "release-branch-versioning",
+        "release-branch-merge-back",
+        "release-branch-cleanup"
+      ],
+      "excludes": [
+        "branch names without a strict X.Y.Z version (release/next, hotfix/456-login-bug): those fall through to the versioning tool, and cut-release-branch only creates release/X.Y.Z",
+        "cutting a version that's already released or not above the newest release, unless the workflow runs on a stable tag of that line"
+      ],
+      "doc": "docs/how-to/release-from-release-branches.md"
+    },
+    {
+      "id": "version-file-sync",
+      "summary": "Writes the released version into JSON, YAML and .xcconfig manifests (globs allowed) and commits them to the release branch in one commit.",
+      "inputs": [
+        "version-file",
+        "version-file-json-path",
+        "version-file-yaml-path",
+        "gitversion-appsettings-file",
+        "gitversion-appsettings-version-path"
+      ],
+      "excludes": [
+        "failing the release when a file can't be updated: it warns and skips that file",
+        "different path expressions for files of the same format in one run",
+        "promote-from runs"
+      ],
+      "doc": "docs/how-to/sync-version-files.md"
+    },
+    {
+      "id": "pull-request-policy-checks",
+      "summary": "Fails a pull request whose branch name breaks the built-in types or your own whole-name patterns, or whose title or commits reference no issue.",
+      "inputs": [
+        "enforce_branch_naming",
+        "extra-branch-prefixes",
+        "branch-name-patterns",
+        "issue-reference"
+      ],
+      "excludes": [
+        "Conventional Commits linting of pull request titles or commit messages",
+        "events other than pull_request",
+        "bot branches (dependabot/, renovate/) and Diatreme's own branches, which always pass"
+      ],
+      "doc": "docs/how-to/enforce-pull-request-rules.md"
+    },
+    {
+      "id": "release-authorization",
+      "summary": "Limits who may cut a release to production (or from any environment you name) to listed logins, teams and bots, and requires a repository admin for manual production releases.",
+      "inputs": [
+        "allowed-release-actors",
+        "allowed-release-actors-from",
+        "admin-required-from"
+      ],
+      "excludes": [
+        "approvals or reviews: it checks who started the run, not who approved the change",
+        "admin-required-from on triggers other than workflow_dispatch"
+      ],
+      "doc": "docs/how-to/restrict-who-can-release.md"
+    },
+    {
+      "id": "preview-image-tags",
+      "summary": "Pushes a per-commit pr-<N>-<sha7> tag for each pull request and holds a label on the pull request while it builds, so GitOps preview controllers deploy only images that exist.",
+      "ecosystems": [
+        "container"
+      ],
+      "inputs": [
+        "image-commit-tag",
+        "image-building-label"
+      ],
+      "excludes": [
+        "creating or deploying the preview environment: the controller does that",
+        "labels on pull requests from forks, where the token is read-only (the build continues without the label)"
+      ],
+      "doc": "docs/how-to/preview-environments.md"
+    },
+    {
+      "id": "deploy-pr-guard",
+      "summary": "Skips the image build for pull requests that only move image tags in GitOps overlays, and refuses to release a push that only changes them.",
+      "inputs": [
+        "deploy-paths"
+      ],
+      "excludes": [
+        "opening deploy pull requests: that's Tremvok's gitops-pr target"
+      ],
+      "doc": "docs/integrations/tremvok.md"
+    },
+    {
+      "id": "release-notes-ticket-links",
+      "summary": "Adds the GitHub Projects items and ClickUp tickets referenced in a release's commits and pull requests to its GitHub Release notes and promotion pull request, and can move Projects items to a status on release.",
+      "inputs": [
+        "aggregate-github-projects",
+        "move-github-projects-on-release",
+        "github-projects-target-status",
+        "github-projects-move-on-environments",
+        "aggregate-clickup-tickets"
+      ],
+      "excludes": [
+        "issue trackers other than GitHub Projects v2 and ClickUp",
+        "editing the tickets themselves, apart from moving GitHub Projects items"
+      ],
+      "doc": "docs/reference/inputs/governance.md"
+    },
+    {
+      "id": "versioned-suite-release",
+      "summary": "Cuts a version-only release for a suite of apps from a Kustomize manifest of selected image tags, aggregating every changed app's release into CHANGELOG.md and release.json.",
+      "inputs": [
+        "suite-manifest",
+        "suite-catalog"
+      ],
+      "excludes": [
+        "building or promoting the apps' images: app repositories are read-only to it"
+      ],
+      "doc": "docs/how-to/release-a-versioned-suite.md"
+    },
+    {
+      "id": "app-store-upload",
+      "summary": "Uploads an already-signed .ipa or .pkg to App Store Connect with an API key and can add the processed build to a TestFlight group.",
+      "ecosystems": [
+        "ios",
+        "tvos",
+        "macos"
+      ],
+      "inputs": [
+        "mode",
+        "app-store-archive",
+        "app-store-platform",
+        "app-store-issuer-id",
+        "app-store-key-id",
+        "app-store-private-key",
+        "testflight-group",
+        "testflight-timeout-minutes"
+      ],
+      "excludes": [
+        "building, archiving or signing the app: bring a signed archive",
+        "Apple ID passwords: API keys only",
+        "submitting for App Store review"
+      ],
+      "doc": "docs/how-to/upload-to-testflight.md"
+    },
+    {
+      "id": "github-app-token-broker",
+      "summary": "Exchanges a GitHub Actions OIDC token for a short-lived installation token of the hosted Diatreme GitHub App, so a release needs no stored token or App of your own.",
+      "inputs": [
+        "auth-mode",
+        "token-broker-url",
+        "token-broker-fallback-url",
+        "oidc-audience"
+      ],
+      "excludes": [
+        "repositories where the Diatreme App isn't installed (404 app_not_installed)",
+        "permissions beyond what the App was granted at install time; the broker deployment, not the caller, sets which permissions the token carries",
+        "GitHub Enterprise tenants the broker deployment hasn't been configured for"
+      ],
+      "doc": "docs/worker.md"
+    }
+  ]
+}
