@@ -91,8 +91,6 @@ flowchart LR
 | `publish-package` | `false` | Publish a package after the release; `package-ecosystem` picks `npm` · `nuget` · `maven` · `pip` · `helm` and more. |
 | `tag-prefix` | `v` | Scopes the release when one repo ships several packages. |
 
-Every input and output: **[Action reference](https://docs.magmamoose.com/diatreme/reference/action/)**
-
 ## Documentation
 
 | | |
