@@ -63,7 +63,7 @@ bats tests/bats
 Broker (from `broker/`):
 
 ```bash
-pip install -r requirements-dev.txt
+pip install -e ".[dev]"
 pytest
 ```
 

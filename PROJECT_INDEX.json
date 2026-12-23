@@ -1,15 +1,15 @@
 {
-  "generated": "2026-12-16T00:00:00Z",
+  "generated": "2026-12-23T00:00:00Z",
   "summary": "Diatreme is a release/deployment orchestrator published to the GitHub Marketplace as a composite action, plus a hosted GitHub-App backend that brokers OIDC tokens for it. The action runs on the runner (bash, bats-tested); the broker runs as a service and is called over HTTP. Neither imports the other. Consumers pin the action by SHA, so input names, defaults and broker wire responses are frozen API surface.",
   "entrypoints": [
     "action.yml:runs.steps",
     "broker/app/lambda_handler.py:handler",
-    "scripts/resolve-auth-token.sh:main"
+    "scripts/resolve-auth-token.sh"
   ],
   "modules": {
     "action": {
       "path": "action.yml",
-      "purpose": "Marketplace composite action: ~105 inputs, ~63 steps, thin glue only. Modes: ci (build/push pr-<N> image, branch-naming gate, optional Trivy scan), release (guardrails -> versioning -> GitHub Release -> version-file injection -> image promotion -> promotion PRs -> release-branch merge-back and cleanup), cut-release-branch (create release/X.Y.Z for version-override), enable-auto-merge. Both release guardrails (repo admin, release-actor allowlist) sit before the versioning tool is resolved, so a refusal costs no tag, no Release and no image. With promote-from, release promotes a named prerelease tag to its stable version instead of cutting one: resolve-promote-from.sh settles the tag, commit and stable version right after checkout, a second checkout moves the workspace to the prerelease's commit, the environment is forced to the last one whatever the deployment model says, and the source images are confirmed to exist below the guardrails and before the tag is cut. A final if: always() step renders what the run resolved into the GitHub job summary, in every mode and on a failed run too.",
+      "purpose": "Marketplace composite action: ~105 inputs, ~63 steps, thin glue only. Modes: ci (build/push pr-<N> image, branch-naming gate, optional Trivy scan), release (guardrails -> versioning -> GitHub Release -> version-file injection -> image promotion -> promotion PRs -> release-branch merge-back and cleanup), cut-release-branch (create release/X.Y.Z for version-override), enable-auto-merge, app-store-upload (uploads a signed .ipa/.pkg to App Store Connect; scripts/publish-app-store.sh). Both release guardrails (repo admin, release-actor allowlist) sit before the versioning tool is resolved, so a refusal costs no tag, no Release and no image. With promote-from, release promotes a named prerelease tag to its stable version instead of cutting one: resolve-promote-from.sh settles the tag, commit and stable version right after checkout, a second checkout moves the workspace to the prerelease's commit, the environment is forced to the last one whatever the deployment model says, and the source images are confirmed to exist below the guardrails and before the tag is cut. A final if: always() step renders what the run resolved into the GitHub job summary, in every mode and on a failed run too.",
       "exports": [
         "inputs",
         "outputs",
@@ -69,6 +69,23 @@
     "sbom-sinks": {
       "path": "scripts/upload-sbom-dependency-track.sh",
       "purpose": "Visibility-first scan reporting: CycloneDX SBOM to Dependency-Track, optional findings to DefectDojo. Sinks are failure-isolated; a scanner that cannot run is a build error, a finding is not.",
+      "exports": [],
+      "depends_on": []
+    },
+    "scan-image": {
+      "path": "scripts/scan-image.sh",
+      "purpose": "mode: ci scan of the assembled pr-<N> image with Trivy, routing an SBOM to Dependency-Track and findings to DefectDojo. upload-scan-defectdojo.sh is the DefectDojo uploader it calls. Reporting is non-blocking unless image-scan-gate is set; sinks are failure-isolated, and a scanner that cannot run is a build error.",
+      "exports": [
+        "scanned",
+        "image-findings"
+      ],
+      "depends_on": [
+        "sbom-sinks"
+      ]
+    },
+    "app-store-upload": {
+      "path": "scripts/publish-app-store.sh",
+      "purpose": "mode: app-store-upload. Uploads an already-signed .ipa/.pkg to App Store Connect with an API key (never an Apple ID) and can add the build to a TestFlight group. Does not build, sign or check out the repository; the version is written into the app's .xcconfig by a release run's version-file.",
       "exports": [],
       "depends_on": []
     },
