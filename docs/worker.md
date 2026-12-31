@@ -53,7 +53,7 @@ Two failure modes, handled differently:
 
 **A key rotation.** GitHub signs with a `kid` the cached key set doesn't contain.
 The library does not self-heal this on its own, so the broker forces one
-re-fetch, throttled to once every 5 seconds across the whole deployment. Don't
+re-fetch, throttled to once every 5 seconds per issuer in each execution environment. Don't
 "simplify" that throttle or the cooldown around it. Shortening the cooldown
 widens the window in which the library's own unthrottled reload fires and
 produces more upstream fetches per rotation, not fewer.

@@ -31,8 +31,9 @@ The key sets used to verify OIDC tokens.
 | Snapshot retention | 30 days (DynamoDB TTL on Lambda, KV expiry on the Worker) |
 
 A token whose `kid` isn't in the cached set triggers one forced re-fetch, rate
-limited to once every 5 seconds across the whole broker. That's what recovers
-from a GitHub key rotation. When retrieval fails outright, verification falls
+limited to once every 5 seconds per issuer in each execution environment. On
+Lambda, that's each warm instance, so the limit doesn't apply across instances.
+That's what recovers from a GitHub key rotation. When retrieval fails outright, verification falls
 back to the snapshot if one exists and is under 24 hours old. Past that age the
 snapshot is refused and the request gets `503 oidc_key_fetch_failed`, because
 serving from a key set that may have been rotated out is worse than failing
